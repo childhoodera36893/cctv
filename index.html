@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Full-Page Screen Preview</title>
+  <style>
+    html,body {
+      height:100%;
+      margin:0;
+      background:#000;
+      font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial;
+      color:#ddd;
+      display:flex;
+      flex-direction:column;
+    }
+    header {
+      display:flex;
+      gap:.5rem;
+      padding:.5rem;
+      align-items:center;
+      background:rgba(0,0,0,.5);
+      z-index:2;
+    }
+    button {
+      padding:.5rem .8rem;
+      border-radius:8px;
+      border:1px solid #666;
+      background:rgba(255,255,255,.03);
+      color:inherit;
+      cursor:pointer;
+    }
+    button:active { transform:translateY(1px); }
+    #videoWrap {
+      flex:1;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      position:relative;
+      overflow:hidden;
+    }
+    video#screenVideo {
+      width:100%;
+      height:100%;
+      object-fit:contain; /* use 'cover' if you want to fill and crop */
+      background:#000;
+    }
+    .note {
+      font-size:.9rem;
+      opacity:.8;
+    }
+    .controls {
+      margin-left:auto;
+      display:flex;
+      gap:.5rem;
+      align-items:center;
+    }
+    footer {
+      padding:.4rem;
+      font-size:.8rem;
+      text-align:center;
+      background:rgba(0,0,0,.5);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>Full-Page Screen Preview</strong>
+    <div class="note">Click <em>Share screen</em> and allow your browser to capture the display.</div>
+    <div class="controls">
+      <button id="shareBtn">Share screen</button>
+      <button id="fullscreenBtn" disabled>Full screen</button>
+      <button id="stopBtn" disabled>Stop</button>
+    </div>
+  </header>
+
+  <div id="videoWrap">
+    <video id="screenVideo" autoplay playsinline></video>
+  </div>
+
+  <footer>
+    The browser will prompt for permission. This page only shows the screen locally unless you deliberately stream it elsewhere.
+  </footer>
+
+  <script>
+    const shareBtn = document.getElementById('shareBtn');
+    const stopBtn  = document.getElementById('stopBtn');
+    const fullBtn  = document.getElementById('fullscreenBtn');
+    const video    = document.getElementById('screenVideo');
+
+    let stream = null;
+
+    async function startShare() {
+      try {
+        // Ask the user to pick a screen/window/tab to share
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { displaySurface: "monitor" }, // hint; browser may ignore
+          audio: false
+        });
+        video.srcObject = stream;
+        stopBtn.disabled = false;
+        fullBtn.disabled = false;
+      } catch (err) {
+        console.error('Screen share failed or was cancelled:', err);
+        alert('Screen share cancelled or blocked by the browser.');
+      }
+    }
+
+    function stopShare() {
+      if (!stream) return;
+      // stop all tracks to end sharing
+      stream.getTracks().forEach(t => t.stop());
+      video.srcObject = null;
+      stream = null;
+      stopBtn.disabled = true;
+      fullBtn.disabled = true;
+    }
+
+    async function enterFullscreen() {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+          return;
+        }
+        // request fullscreen on the video wrapper to show it true full-screen
+        await document.getElementById('videoWrap').requestFullscreen();
+      } catch (err) {
+        console.error('Fullscreen request failed:', err);
+      }
+    }
+
+    shareBtn.addEventListener('click', startShare);
+    stopBtn.addEventListener('click', stopShare);
+    fullBtn.addEventListener('click', enterFullscreen);
+
+    // stop sharing if user manually stops from browser UI (track ended)
+    video.addEventListener('loadedmetadata', () => {
+      if (!video.srcObject) return;
+      video.srcObject.getTracks().forEach(track => {
+        track.addEventListener('ended', () => {
+          stopShare();
+        });
+      });
+    });
+  </script>
+</body>
+</html>
